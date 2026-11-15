@@ -86,7 +86,8 @@ account. *(Unknown: the Firebase project itself — TBD.)*
 
 - Whether display names need to be unique between students, and whether a name can
   be edited after it's first set.
-- Real UR building/machine data to replace the current fake sample data.
+- Per-building machine counts/layout and real machine status data. (The real list
+  of 32 UR buildings is now in the app; machine data is still fake sample data.)
 - The Firebase project/config (project id, `GoogleService-Info.plist`) — not set up.
 - Mechanism for cross-user nudge delivery (e.g., Firebase Cloud Messaging) — TBD.
 - Exact wireframe layouts — live in the CS 211 report images, not yet transcribed.

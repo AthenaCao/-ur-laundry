@@ -24,56 +24,72 @@ struct ContentView: View {
     }
 }
 
-/// Placeholder sign-in screen. Real username/password gate arrives in Milestone 9.
+/// Sign-in screen. Fields are present now; the hardcoded correct-credential
+/// check and wrong-credential error arrive in Milestone 9. For now, any
+/// non-empty username/password proceeds.
 struct SignInView: View {
     var onSignIn: () -> Void
+
+    @State private var username = ""
+    @State private var password = ""
+
+    private var canSignIn: Bool {
+        !username.isEmpty && !password.isEmpty
+    }
 
     var body: some View {
         VStack(spacing: 24) {
             Text("UR Laundry")
                 .font(.largeTitle)
                 .bold()
-            Text("Sign In")
-                .font(.title2)
-                .foregroundStyle(.secondary)
+
+            VStack(spacing: 12) {
+                TextField("Username", text: $username)
+                    .textContentType(.username)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                SecureField("Password", text: $password)
+                    .textContentType(.password)
+            }
+            .textFieldStyle(.roundedBorder)
+
             Button("Sign In", action: onSignIn)
                 .buttonStyle(.borderedProminent)
+                .disabled(!canSignIn)
         }
         .padding()
     }
 }
 
-/// Placeholder building list. Real buildings / sample data arrive in Milestones 2–3.
+/// Building list, populated from sample data. One building at a time.
 struct BuildingSelectionView: View {
-    private let placeholderBuildings = ["Wilder", "Crosby", "Riverview", "Anderson"]
+    private let buildings = SampleData.buildings
 
     var body: some View {
-        List(placeholderBuildings, id: \.self) { building in
-            NavigationLink(building) {
-                MachineOverviewView(buildingName: building)
+        List(buildings) { building in
+            NavigationLink(building.name) {
+                MachineOverviewView(building: building)
             }
         }
         .navigationTitle("Select Building")
     }
 }
 
-/// Placeholder machine overview. Real machine list / status arrives in Milestone 4.
+/// Machine overview for one building, populated from sample data.
+/// Richer status/time-remaining presentation arrives in Milestone 4.
 struct MachineOverviewView: View {
-    let buildingName: String
+    let building: Building
 
     var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "washer")
-                .font(.largeTitle)
-                .foregroundStyle(.tint)
-            Text("Machines in \(buildingName)")
-                .font(.headline)
-            Text("Placeholder — machine list arrives in Milestone 4.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+        List(building.machines) { machine in
+            HStack {
+                Text("\(machine.kind.displayName) \(machine.number)")
+                Spacer()
+                Text(machine.status.displayName)
+                    .foregroundStyle(.secondary)
+            }
         }
-        .padding()
-        .navigationTitle(buildingName)
+        .navigationTitle(building.name)
     }
 }
 

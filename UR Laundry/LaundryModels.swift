@@ -9,6 +9,7 @@
 //
 
 import Foundation
+import SwiftUI
 
 /// Whether a machine washes or dries. Washers and dryers are independent machines.
 enum MachineKind: String, CaseIterable, Codable, Sendable {
@@ -82,7 +83,7 @@ struct Building: Identifiable, Hashable, Codable, Sendable {
 
 /// Local sample data for Milestones 2–7. Swapped for Firebase-sourced data at M8.
 enum SampleData {
-    /// Real UR building names. (Also hardcoded in BuildingSelectionView until M3 unifies them.)
+    /// Real UR building names. Source of truth for BuildingSelectionView.
     static let buildingNames = [
         "Burton", "Crosby", "Gilbert", "Hoeing", "Lovejoy", "Tiernan",
         "Susan B. Anthony", "Genesee", "Alpha Delta Phi", "Delta Kappa Epsilon",

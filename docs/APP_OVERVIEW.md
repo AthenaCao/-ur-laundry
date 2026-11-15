@@ -75,7 +75,10 @@ floors/buildings.
 
 - **Purpose:** The app's entry screen; the user signs in before using the app.
 - **What it does:**
-  - Shows two fields — **username** and **password** — and a sign-in button.
+  - Shows two fields — **username** and **password** — and a sign-in button
+    (button disabled until both are filled). *(Fields present since Milestone 1;
+    the hardcoded correct-credential check and wrong-credential error arrive in
+    Milestone 9 — until then any non-empty input proceeds.)*
   - On success, proceeds to **Building Selection**.
 - **Scope decision:** Deliberately simple. The username/password is checked
   against a single **hardcoded** credential pair in code (Option A) — this is just
@@ -101,7 +104,8 @@ floors/buildings.
 
 - **Purpose:** Pick which dorm building you are in (or want to check).
 - **What it does:**
-  - Shows a list of buildings (e.g., Wilder, Crosby, Riverview, Anderson).
+  - Shows the list of UR buildings (32 total — e.g., Burton, Crosby, Gilbert,
+    Susan B. Anthony, Wilder, O'Brien, Riverview Buildings A-D, Brooks Crossing).
   - Selecting a building opens that building's laundry room / machine overview.
   - To view a different building, the user returns here and picks another — the
     overview shows **one building at a time**.
