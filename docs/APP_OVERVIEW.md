@@ -1,7 +1,7 @@
 # UR Laundry — App Overview
 
-> Crystallized from *CS 211: Group Report (Final)* by Kristel Alfaro Borbon,
-> Athena Cao, and Yifei Zhang. This is the single source of truth for **what the
+> Crystallized from *CS 211: Group Report (Final)* by the UR Laundry Team. This
+> is the single source of truth for **what the
 > app does** and **what each screen does**. Where the report describes intent via
 > use cases, storyboards, and wireframes (images that are not machine-readable),
 > the screen breakdown below is *inferred* from those use cases and is marked
@@ -38,11 +38,13 @@ on it" — you've checked it out for your use. When others open the app, they se
 which lockers are "locked" (in use) and which are open. When your cycle's timer
 ends, the app nudges your phone.
 
-- **Concepts:** machine, timer, user, nudge, laundry room, laundry status.
+- **Concepts:** machine, timer, user, display name, nudge, grace period, laundry
+  room, laundry status.
 - **Attributes:** machine number, location, status (free / in use / finished),
   time remaining.
 - **Relationships:** a laundry room holds machines; a user scans a QR code to
-  claim one; when the timer finishes, the app notifies the user.
+  claim one; a user may hold **several claimed machines at once**; when a timer
+  finishes, the app notifies the owning user.
 
 ### Target users
 
@@ -69,12 +71,31 @@ floors/buildings.
 > wireframes, not yet confirmed against a visual design. *Stated* = explicitly
 > described in the report text.
 
-### 2.1 Sign In — *Inferred (from Use Case 1 + interviews)*
+### 2.1 Sign In — *Planned (simple username + password)*
 
-- **Purpose:** Authenticate the student, ideally with University of Rochester
-  credentials (requested by interviewees).
-- **What it does:** User signs in; on success they proceed to building selection.
-- **Open question:** Whether sign-in uses real UR SSO or a stub for the prototype.
+- **Purpose:** The app's entry screen; the user signs in before using the app.
+- **What it does:**
+  - Shows two fields — **username** and **password** — and a sign-in button.
+  - On success, proceeds to **Building Selection**.
+- **Scope decision:** Deliberately simple. The username/password is checked
+  against a single **hardcoded** credential pair in code (Option A) — this is just
+  a gate, with no sign-up and no per-student accounts. **Not** UR SSO, not Sign in
+  with Apple, not a stored account. The storyboard's "Charlie logs into the app"
+  and interviewees' request to sign in with credentials motivate having a sign-in
+  step; real per-student identity remains a later, separate question (see Known
+  Gaps).
+
+### 2.1b Display Name — *Planned (identity for shared state)*
+
+- **Purpose:** Capture a human-readable name so others can see who's using a
+  machine (sign-in is a hardcoded gate and provides no identity).
+- **What it does:**
+  - On **first launch** (or the first time a user claims a machine), prompts for a
+    **display name**.
+  - Stores the name **locally in SwiftData**; reuses it afterward without
+    re-asking.
+  - That name is attached to the user's machine claims and nudges in Firebase.
+- **Open:** no uniqueness guarantee between students; editing the name later is TBD.
 
 ### 2.2 Building Selection — *Stated (Use Case 1, storyboard)*
 
@@ -82,19 +103,22 @@ floors/buildings.
 - **What it does:**
   - Shows a list of buildings (e.g., Wilder, Crosby, Riverview, Anderson).
   - Selecting a building opens that building's laundry room / machine overview.
-- **Why it matters:** Lets students check availability in a nearby building, not
-  just their own floor.
+  - To view a different building, the user returns here and picks another — the
+    overview shows **one building at a time**.
+- **Why it matters:** Lets students check availability in a chosen building.
 
 ### 2.3 Laundry Room / Machine Overview — *Stated (Use Case 1 + 3)*
 
-- **Purpose:** Show every washer and dryer in the selected building and its
-  status at a glance.
+- **Purpose:** Show every washer and dryer in the **selected building** (one
+  building at a time) and its status at a glance.
 - **What it does:**
-  - Lists/【grids】 all machines with status: **free**, **in use**, or
+  - Lists (or grids) all machines with status: **free**, **in use**, or
     **finished / awaiting pickup**.
-  - For in-use machines, shows **time remaining** (or when it will be free).
+  - For in-use machines, shows **time remaining** (shared from Firebase, so the
+    countdown/when-it-frees is visible to everyone, not just the owner).
   - Entry point to **claim** a free machine (go to QR scan) and to **nudge** a
-    user whose finished laundry is still in a machine.
+    user whose finished laundry is still in a machine (only after the grace period —
+    see §2.8).
 - **Flow:** If nothing is free, the user waits and checks again later. If a
   machine is free, they go load it and scan its QR.
 
@@ -107,18 +131,26 @@ floors/buildings.
   - Leads into choosing a setting and starting the timer.
 - **Why QR:** Interviewees preferred scanning a code over the existing app's ID
   swipe — it's faster and needs no extra hardware interaction.
+- **Simulate scan:** Because the iOS simulator has no camera, the screen also
+  offers a **"simulate scan"** path that claims a machine without the camera, so
+  the flow can be built/tested/demoed on the simulator. This path exists in
+  **DEBUG builds only** (compiled out of Release). Real camera scanning works on a
+  physical device.
 
 ### 2.5 Setting & Timer — *Stated (Use Case 2)*
 
 - **Purpose:** Track the exact remaining time of the running cycle and remind the
   user in time.
 - **What it does:**
-  - User selects a **setting** (wash, dry, delicate, etc.), optionally with
-    pre-saved durations.
+  - User **enters the cycle duration in minutes** (a custom value each time — no
+    preset settings table).
   - User starts a timer for the cycle; the screen shows a **countdown** to
     completion.
+  - The remaining time is **written to Firebase** so other students see the live
+    countdown on the machine.
   - The app sends a notification **5 minutes before** the cycle ends and another
-    **when it reaches zero** ("finished").
+    **when it reaches zero** ("finished"). When it finishes, the machine enters the
+    **finished** state and the **5-minute grace period** begins (see §2.8).
 - **Why it matters:** Machine run time varies with load size, so a phone
   stopwatch is often wrong; this ties the reminder to the chosen setting.
 
@@ -127,8 +159,9 @@ floors/buildings.
 - **Purpose:** Prompt a student to come retrieve laundry that's done but still in
   the machine.
 - **What it does:**
-  - From a **finished** machine in the overview, the user taps a button to
-    **nudge** the occupying student.
+  - From a **finished** machine whose **5-minute grace period has elapsed** (see
+    §2.8), the user taps a button to **nudge** the occupying student. Nudges are not
+    available while a machine is in use or still within the grace period.
   - That student receives a notification reminding them their cycle is done and
     someone wants the machine.
 - **Why it matters:** Unattended finished laundry is the biggest source of
@@ -142,9 +175,34 @@ shared backend so one user's status/nudge reaches another.
 
 ---
 
+## 2.8 Machine status lifecycle (behavior)
+
+Each washer and dryer is an **independent machine** with its own status and timer.
+Status moves through:
+
+1. **Free** — available to claim.
+2. **In use** — a student has claimed it (scan / simulate-scan) and a cycle timer
+   is running. The **remaining time is shared via Firebase**, so every student sees
+   the live countdown / when it will be free.
+3. **Finished** — the timer hit 0. Clothes are presumably still inside, so the
+   machine stays **occupied** (not free) until pickup is confirmed.
+4. Back to **Free** — the owner taps **"picked up."**
+
+A **5-minute grace period** runs from the moment the cycle finishes. During the
+grace period the owner is expected to collect their laundry and **nudges are not
+yet allowed**. After the grace period, a finished-but-uncollected machine becomes
+**nudgeable** by other students.
+
+> **Confirmed behavior:** when the grace period ends and the owner still hasn't
+> confirmed pickup, the machine **stays occupied** ("finished / awaiting pickup")
+> indefinitely — the only change at the 5-minute mark is that other students may now
+> **nudge** the owner. The machine returns to "free" **only** when the owner taps
+> "picked up." It does **not** auto-free itself.
+
 ## 3. Primary user flow (happy path)
 
-1. Open app → **Sign In**.
+1. Open app → **Sign In** (hardcoded gate). First launch also prompts for a
+   **display name**, saved locally.
 2. **Select building** you're in (or a nearby one).
 3. **Machine Overview**: see what's free / in use / finished.
    - Nothing free → wait, check later (or nudge a finished machine's owner).
@@ -157,13 +215,29 @@ shared backend so one user's status/nudge reaches another.
 
 ## 4. Known gaps / things the report leaves open
 
-- **Backend:** The report names "a shared backend database" and "push
-  notifications" as proposed technologies but does not specify them. Cross-user
-  status and nudges require this; not yet designed.
+- **Persistence (decided — see `docs/DECISIONS.md`):** **Firebase Firestore**
+  holds the *shared* state — machine status and nudges — so every student sees the
+  same live data. **SwiftData** holds *local/personal* data — the signed-in user
+  and personal timers. (SwiftData + CloudKit was ruled out: its sync is
+  private-only on iOS 26 and can't share across different students.)
+- **Push notifications:** The report lists these as a goal. The 5-min and
+  cycle-done reminders can be **local notifications** on the user's own device.
+  Delivering a nudge to *another* student's device is cross-user and rides on the
+  Firebase layer (e.g., Firebase Cloud Messaging) — exact mechanism TBD.
+- **Sample data:** Buildings and machines are seeded from **fake sample data** for
+  now (plausible UR-style buildings and washer/dryer counts), kept behind a clear
+  seeding point so it can be swapped for real UR data — or Firebase-sourced data —
+  later.
 - **Wireframe fidelity:** Exact screen layouts live in wireframe images in the
   PDF that are not readable here. The screen list above is faithful to the use
   cases but should be reconciled with those wireframes.
-- **Auth:** "Sign in with UR credentials" is a user request, not a committed
-  design.
+- **Auth:** Sign-in is a hardcoded gate (see §2.1) — no per-student accounts. Real
+  UR SSO / verified-student integration is **not** committed and remains open.
+- **Identity for shared state (decided):** Since sign-in is hardcoded, identity
+  comes from a **display name the user enters** (first launch, or when first
+  claiming a machine), stored locally in SwiftData and attached to machine claims
+  and nudges in Firebase so other students see who's using a machine. Still open:
+  whether two students can pick the same name (no uniqueness guarantee) and how/if
+  a name can be changed later.
 - **"Available in X minutes":** The requirement to show *when* an in-use machine
   will be free implies trusting the timer/cycle data; mechanism TBD.

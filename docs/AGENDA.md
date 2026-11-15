@@ -7,15 +7,18 @@ only after the current one passes. Keep steps small (see `AGENTS.md`).
 |---|-----------|-----------|
 | 0 | **Baseline builds** | The template project builds and runs on an iOS 26 simulator and shows the default screen. |
 | 1 | **App shell & navigation** | You can launch the app and navigate between placeholder screens: Sign In → Building Selection → Machine Overview. |
-| 2 | **Data model** | `Machine`, `LaundryRoom`/`Building`, and status enum (free / in use / finished) exist and compile, with sample data visible in a SwiftUI preview. |
-| 3 | **Building selection** | Selecting a building from a list opens that building's Machine Overview populated from sample data. |
-| 4 | **Machine overview** | The overview shows each machine's status and, for in-use machines, time remaining, driven by the data model. |
-| 5 | **QR scan / claim** | Scanning (or a simulator stub) a machine flips its status to "IN USE" and the overview reflects it. |
-| 6 | **Timer + local notifications** | Starting a cycle shows a live countdown and fires a local notification 5 minutes before and at zero. |
-| 7 | **Nudge** | From a finished machine, a nudge action produces a notification to the (mock) owner. |
-| 8 | **Shared backend** | Two devices/sessions see each other's machine status and nudges through a shared backend. |
-| 9 | **Auth** | A user signs in before reaching building selection; unauthenticated users cannot proceed. |
+| 2 | **Data model** | `Machine`, `LaundryRoom`/`Building`, and a status enum (free / in use / finished) exist and compile, backed by local sample data for now, visible in a SwiftUI preview. (Shared machine state moves to Firebase at M8; personal data uses SwiftData at M6/M9.) |
+| 3 | **Building selection** | Selecting a building from a list opens that building's Machine Overview (one building at a time) populated from sample data; going back lets you pick another. |
+| 4 | **Machine overview** | The overview shows each machine's status (free / in use / finished) and, for in-use machines, time remaining, driven by the data model. Washers and dryers appear as independent machines. |
+| 5 | **QR scan / claim** | Scanning (or the **simulate-scan** path) a machine flips its status to "IN USE" and the overview reflects it. If no display name is set yet, the user is prompted for one (stored in SwiftData) and it is attached to the claim. |
+| 6 | **Timer + lifecycle + notifications** | The user enters a duration in minutes; starting a cycle shows a live countdown and fires a local notification 5 minutes before and at zero; at zero the machine becomes "finished" and returns to "free" only when the owner taps "picked up." A user can run multiple machines at once. |
+| 7 | **Nudge (with grace period)** | A finished machine becomes nudgeable only after its 5-minute grace period; a nudge then produces a notification to the (mock) owner. Nudges are blocked while in use or within the grace period. |
+| 8 | **Shared machine status (Firebase)** | Two devices signed in as different users see each other's machine status and nudges update live, backed by Firebase Firestore. |
+| 9 | **Sign in (hardcoded gate)** | A sign-in screen with username and password fields appears first; entering the one hardcoded credential pair reaches Building Selection, a wrong pair shows an error, and without signing in the user cannot proceed. First launch also captures a display name (stored in SwiftData). |
 | 10 | **Permissions & polish** | Camera and notification permission prompts appear with correct usage strings and the app handles denial gracefully. |
 
-> Milestones 8–10 depend on decisions still open (backend, auth). Record those
-> choices in `docs/DECISIONS.md` before starting them.
+> Persistence is decided (see `docs/DECISIONS.md`): **Firebase Firestore** for
+> shared machine status/nudges, **SwiftData** for local/personal data. Milestones
+> 2–7 build the UI against local sample data; Milestone 8 wires in Firebase for the
+> shared layer. Adding the Firebase SDK is an Xcode package/config change the
+> developer makes (see `AGENTS.md`) — it won't be done silently.

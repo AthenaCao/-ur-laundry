@@ -58,16 +58,35 @@ From the Xcode MCP tooling you can instead use `BuildProject` to compile.
 
 - **Baseline (current template):** any iOS 26 iPhone simulator — no special setup.
 - **When features land (not yet implemented), these will matter:**
-  - **Camera** for QR scanning — the simulator has no camera, so QR scan will need
-    testing on a physical device or a simulated/mocked scan path. *(Unknown: how we
-    stub scanning in the simulator — TBD.)*
+  - **Camera** for QR scanning — the simulator has no camera, so the app includes a
+    **simulate-scan** path (DEBUG builds only) to claim a machine without a camera;
+    real camera scanning is tested on a physical device.
   - **Notifications** — local notifications work in the simulator; push
     notifications across users need a backend. *(Unknown: backend choice — TBD.)*
   - **Permissions** — camera and notification usage strings will be required in
     `Info.plist` before those features ship. *(Not yet added.)*
 
+## Persistence
+
+Decided (see [`docs/DECISIONS.md`](DECISIONS.md)):
+
+- **Firebase Firestore** — shared, multi-user data: machine status and nudges, so
+  every student sees the same live state.
+- **SwiftData** — local/personal data: the signed-in user and personal timers.
+
+SwiftData + CloudKit was considered and ruled out because its sync is private-only
+on iOS 26 (one person's devices, not across students).
+
+**Firebase is not yet added.** When Milestone 8 starts it requires (developer does
+these in Xcode — not done silently): adding the Firebase Swift Package, a
+`GoogleService-Info.plist` from a Firebase project, and a Firebase project/Google
+account. *(Unknown: the Firebase project itself — TBD.)*
+
 ## Unknowns (to confirm)
 
-- Backend/database for cross-user machine status and nudges — not chosen.
-- Authentication approach (UR SSO vs. stub) — not decided.
+- Whether display names need to be unique between students, and whether a name can
+  be edited after it's first set.
+- Real UR building/machine data to replace the current fake sample data.
+- The Firebase project/config (project id, `GoogleService-Info.plist`) — not set up.
+- Mechanism for cross-user nudge delivery (e.g., Firebase Cloud Messaging) — TBD.
 - Exact wireframe layouts — live in the CS 211 report images, not yet transcribed.
