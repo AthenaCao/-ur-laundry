@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import SwiftData
 
 @main
 struct UR_LaundryApp: App {
@@ -13,5 +14,6 @@ struct UR_LaundryApp: App {
         WindowGroup {
             ContentView()
         }
+        .modelContainer(for: Profile.self)
     }
 }

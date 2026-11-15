@@ -50,6 +50,11 @@ struct Machine: Identifiable, Hashable, Codable, Sendable {
     var remainingSeconds: Int?
     /// Display name of the student currently using the machine; nil when free.
     var occupantDisplayName: String?
+    /// When the running cycle finishes; nil when not running. Source of truth for
+    /// the countdown (remainingSeconds is derived from this each tick).
+    var cycleEndsAt: Date?
+    /// When the cycle finished; used to compute the nudge grace period. nil unless finished.
+    var finishedAt: Date?
 
     init(
         id: UUID = UUID(),
@@ -57,7 +62,9 @@ struct Machine: Identifiable, Hashable, Codable, Sendable {
         kind: MachineKind,
         status: MachineStatus = .free,
         remainingSeconds: Int? = nil,
-        occupantDisplayName: String? = nil
+        occupantDisplayName: String? = nil,
+        cycleEndsAt: Date? = nil,
+        finishedAt: Date? = nil
     ) {
         self.id = id
         self.number = number
@@ -65,6 +72,8 @@ struct Machine: Identifiable, Hashable, Codable, Sendable {
         self.status = status
         self.remainingSeconds = remainingSeconds
         self.occupantDisplayName = occupantDisplayName
+        self.cycleEndsAt = cycleEndsAt
+        self.finishedAt = finishedAt
     }
 }
 
@@ -104,11 +113,14 @@ enum SampleData {
         for number in 1...4 {
             machines.append(Machine(number: number, kind: .dryer))
         }
-        // Make one washer in use and one dryer finished for realism.
+        // Make one washer in use (with a live end time) and one dryer finished.
         machines[1] = Machine(number: 2, kind: .washer, status: .inUse,
-                              remainingSeconds: 23 * 60, occupantDisplayName: "Athena")
+                              remainingSeconds: 23 * 60, occupantDisplayName: "Athena",
+                              cycleEndsAt: Date().addingTimeInterval(23 * 60))
+        // Finished 10 minutes ago, so it is already past the nudge grace period.
         machines[5] = Machine(number: 2, kind: .dryer, status: .finished,
-                              occupantDisplayName: "Kristel")
+                              occupantDisplayName: "Kristel",
+                              finishedAt: Date().addingTimeInterval(-10 * 60))
         return machines
     }
 

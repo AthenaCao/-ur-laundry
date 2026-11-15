@@ -60,6 +60,21 @@ enum LaundryNotifications {
         }
     }
 
+    /// Immediately notify the (mock) owner that someone nudged them to pick up.
+    static func sendNudge(machineLabel: String, buildingName: String, occupant: String?) {
+        let content = UNMutableNotificationContent()
+        content.title = "Pickup reminder"
+        if let occupant {
+            content.body = "\(occupant), your laundry in \(buildingName) (\(machineLabel)) is done — someone needs the machine."
+        } else {
+            content.body = "Your laundry in \(buildingName) (\(machineLabel)) is done — someone needs the machine."
+        }
+        content.sound = .default
+        // Immediate delivery (nil trigger).
+        UNUserNotificationCenter.current().add(
+            UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+    }
+
     /// Cancel any pending/delivered notifications for a machine (on pickup).
     static func cancel(machineID: UUID) {
         let center = UNUserNotificationCenter.current()
