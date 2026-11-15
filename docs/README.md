@@ -77,10 +77,11 @@ Decided (see [`docs/DECISIONS.md`](DECISIONS.md)):
 SwiftData + CloudKit was considered and ruled out because its sync is private-only
 on iOS 26 (one person's devices, not across students).
 
-**Firebase is not yet added.** When Milestone 8 starts it requires (developer does
-these in Xcode — not done silently): adding the Firebase Swift Package, a
-`GoogleService-Info.plist` from a Firebase project, and a Firebase project/Google
-account. *(Unknown: the Firebase project itself — TBD.)*
+**Firebase is not yet added — Milestone 8 is deferred.** When it starts it requires
+(developer does these in Xcode/console — not done silently): a Firebase project, a
+`GoogleService-Info.plist`, the FirebaseFirestore Swift Package, and — for nudge
+delivery via **FCM push** — an Apple Push key + the **Push Notifications
+capability** and APNs config in Firebase.
 
 ## Unknowns (to confirm)
 
@@ -88,6 +89,6 @@ account. *(Unknown: the Firebase project itself — TBD.)*
   be edited after it's first set.
 - Per-building machine counts/layout and real machine status data. (The real list
   of 32 UR buildings is now in the app; machine data is still fake sample data.)
-- The Firebase project/config (project id, `GoogleService-Info.plist`) — not set up.
-- Mechanism for cross-user nudge delivery (e.g., Firebase Cloud Messaging) — TBD.
+- The Firebase project/config (project id, `GoogleService-Info.plist`) — not set up
+  (Milestone 8 deferred).
 - Exact wireframe layouts — live in the CS 211 report images, not yet transcribed.

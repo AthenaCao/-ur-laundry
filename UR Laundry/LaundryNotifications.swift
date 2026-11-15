@@ -60,6 +60,12 @@ enum LaundryNotifications {
         }
     }
 
+    /// Whether the user has explicitly denied notification permission.
+    static func isDenied() async -> Bool {
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        return settings.authorizationStatus == .denied
+    }
+
     /// Immediately notify the (mock) owner that someone nudged them to pick up.
     static func sendNudge(machineLabel: String, buildingName: String, occupant: String?) {
         let content = UNMutableNotificationContent()

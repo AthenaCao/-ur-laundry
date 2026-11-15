@@ -7,19 +7,27 @@
 
 import SwiftUI
 import SwiftData
+import UIKit
 
 /// Root of the app shell. Milestone 1: placeholder navigation only.
 /// Sign In → Building Selection → Machine Overview.
 struct ContentView: View {
+    @Environment(\.scenePhase) private var scenePhase
     // Placeholder gate. Real credential handling arrives in Milestone 9.
     @State private var isSignedIn = false
     @State private var store = LaundryStore()
+    @State private var notificationsDenied = false
 
     var body: some View {
         Group {
             if isSignedIn {
                 NavigationStack {
                     BuildingSelectionView()
+                }
+                .safeAreaInset(edge: .top) {
+                    if notificationsDenied {
+                        NotificationsDisabledBanner()
+                    }
                 }
             } else {
                 SignInView(onSignIn: { isSignedIn = true })
@@ -28,7 +36,44 @@ struct ContentView: View {
         .environment(store)
         .task {
             await LaundryNotifications.start()
+            await refreshNotificationStatus()
         }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task { await refreshNotificationStatus() }
+            }
+        }
+    }
+
+    private func refreshNotificationStatus() async {
+        notificationsDenied = await LaundryNotifications.isDenied()
+    }
+}
+
+/// Shown when notification permission is denied: reminders/nudges won't appear.
+struct NotificationsDisabledBanner: View {
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "bell.slash.fill")
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Notifications are off")
+                    .font(.subheadline).bold()
+                Text("You won't get laundry reminders or nudges.")
+                    .font(.caption)
+            }
+            Spacer()
+            Button("Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    openURL(url)
+                }
+            }
+            .font(.subheadline.bold())
+        }
+        .foregroundStyle(.white)
+        .padding(12)
+        .background(.orange)
     }
 }
 

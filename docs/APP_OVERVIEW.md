@@ -224,10 +224,12 @@ yet allowed**. After the grace period, a finished-but-uncollected machine become
   same live data. **SwiftData** holds *local/personal* data — the signed-in user
   and personal timers. (SwiftData + CloudKit was ruled out: its sync is
   private-only on iOS 26 and can't share across different students.)
-- **Push notifications:** The report lists these as a goal. The 5-min and
-  cycle-done reminders can be **local notifications** on the user's own device.
-  Delivering a nudge to *another* student's device is cross-user and rides on the
-  Firebase layer (e.g., Firebase Cloud Messaging) — exact mechanism TBD.
+- **Push notifications:** The 5-min and cycle-done reminders are **local
+  notifications** (implemented, Milestone 6b). Delivering a nudge to *another*
+  student's device is cross-user and will use **Firebase Cloud Messaging (push)** —
+  decided — which requires the Push Notifications capability + APNs. This is part of
+  the **deferred** Milestone 8; today's nudge is a local notification to the mock
+  owner.
 - **Sample data:** Buildings and machines are seeded from **fake sample data** for
   now (plausible UR-style buildings and washer/dryer counts), kept behind a clear
   seeding point so it can be swapped for real UR data — or Firebase-sourced data —
