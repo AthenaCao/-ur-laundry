@@ -13,14 +13,21 @@ import UIKit
 /// Sign In → Building Selection → Machine Overview.
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
-    // Placeholder gate. Real credential handling arrives in Milestone 9.
+    @Environment(\.modelContext) private var modelContext
+    @Query private var profiles: [Profile]
+    // Milestone 9: set only after the hardcoded credential pair is entered.
     @State private var isSignedIn = false
     @State private var store = LaundryStore()
     @State private var notificationsDenied = false
 
     var body: some View {
         Group {
-            if isSignedIn {
+            if !isSignedIn {
+                SignInView(onSignIn: { isSignedIn = true })
+            } else if currentDisplayName == nil {
+                // Milestone 9: first launch captures a display name before the app opens.
+                DisplayNameView(onSave: saveDisplayName)
+            } else {
                 NavigationStack {
                     BuildingSelectionView()
                 }
@@ -29,8 +36,6 @@ struct ContentView: View {
                         NotificationsDisabledBanner()
                     }
                 }
-            } else {
-                SignInView(onSignIn: { isSignedIn = true })
             }
         }
         .environment(store)
@@ -41,12 +46,76 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 Task { await refreshNotificationStatus() }
+            } else if phase == .background {
+                isSignedIn = false
             }
         }
     }
 
     private func refreshNotificationStatus() async {
         notificationsDenied = await LaundryNotifications.isDenied()
+    }
+
+    /// The saved display name, or nil if none has been set yet.
+    private var currentDisplayName: String? {
+        let name = profiles.first?.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (name?.isEmpty == false) ? name : nil
+    }
+
+    /// Stores the display name in SwiftData (updates the existing Profile if any).
+    private func saveDisplayName(_ name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if let profile = profiles.first {
+            profile.displayName = trimmed
+        } else {
+            modelContext.insert(Profile(displayName: trimmed))
+        }
+    }
+}
+
+/// Milestone 9: the one hardcoded credential pair that opens the app.
+/// This is a demo gate, not security — the pair is visible in the source.
+enum DemoCredentials {
+    static let username = "urstudent"
+    static let password = "meliora"
+
+    /// Username ignores case and surrounding spaces; password must match exactly.
+    static func matches(username enteredUsername: String, password enteredPassword: String) -> Bool {
+        let cleaned = enteredUsername
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        return cleaned == username && enteredPassword == password
+    }
+}
+
+/// Milestone 9: first-launch screen that asks for the name other students see.
+struct DisplayNameView: View {
+    var onSave: (String) -> Void
+
+    @State private var name = ""
+
+    private var trimmedName: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var body: some View {
+        VStack(spacing: 24) {
+            Text("What should we call you?")
+                .font(.title2)
+                .bold()
+            Text("Other students see this name on machines you're using.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            TextField("Display name", text: $name)
+                .textInputAutocapitalization(.words)
+                .textFieldStyle(.roundedBorder)
+            Button("Continue") { onSave(trimmedName) }
+                .buttonStyle(.borderedProminent)
+                .disabled(trimmedName.isEmpty)
+        }
+        .padding()
     }
 }
 
@@ -56,7 +125,7 @@ struct NotificationsDisabledBanner: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "bell.slash.fill")
+            LaundryIconView(icon: .notificationsOff, size: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Notifications are off")
                     .font(.subheadline).bold()
@@ -77,14 +146,14 @@ struct NotificationsDisabledBanner: View {
     }
 }
 
-/// Sign-in screen. Fields are present now; the hardcoded correct-credential
-/// check and wrong-credential error arrive in Milestone 9. For now, any
-/// non-empty username/password proceeds.
+/// Sign-in screen (Milestone 9). Only the hardcoded pair in `DemoCredentials`
+/// signs in; anything else shows an error and stays on this screen.
 struct SignInView: View {
     var onSignIn: () -> Void
 
     @State private var username = ""
     @State private var password = ""
+    @State private var showError = false
 
     private var canSignIn: Bool {
         !username.isEmpty && !password.isEmpty
@@ -92,6 +161,9 @@ struct SignInView: View {
 
     var body: some View {
         VStack(spacing: 24) {
+            LaundryIconView(icon: .logo, size: 96)
+                .foregroundStyle(.tint)
+
             Text("UR Laundry")
                 .font(.largeTitle)
                 .bold()
@@ -106,11 +178,34 @@ struct SignInView: View {
             }
             .textFieldStyle(.roundedBorder)
 
-            Button("Sign In", action: onSignIn)
+            if showError {
+                Text("Wrong username or password.")
+                    .font(.subheadline)
+                    .foregroundStyle(.red)
+            }
+
+            Button("Sign In", action: attemptSignIn)
                 .buttonStyle(.borderedProminent)
                 .disabled(!canSignIn)
+
+            #if DEBUG
+            Button("Skip Sign In (Debug)") { onSignIn() }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            #endif
         }
         .padding()
+        .onChange(of: username) { _, _ in showError = false }
+        .onChange(of: password) { _, _ in showError = false }
+    }
+
+    /// Lets the user in only on the hardcoded pair; otherwise shows the error.
+    private func attemptSignIn() {
+        if DemoCredentials.matches(username: username, password: password) {
+            onSignIn()
+        } else {
+            showError = true
+        }
     }
 }
 
@@ -140,6 +235,11 @@ struct MachineOverviewView: View {
     @State private var showClaimSheet = false
     @State private var nameInput = ""
     @State private var minutesInput = 30
+    @State private var showScanner = false
+    /// Set by a successful scan; the Start Cycle sheet opens once the scanner closes.
+    @State private var scannedMachine: Machine?
+    @State private var scanErrorMessage = ""
+    @State private var showScanError = false
 
     private var building: Building? { store.building(id: buildingID) }
     private var washers: [Machine] {
@@ -165,6 +265,23 @@ struct MachineOverviewView: View {
             }
         }
         .navigationTitle(building?.name ?? "Machines")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    showScanner = true
+                } label: {
+                    Label("Scan", systemImage: "qrcode.viewfinder")
+                }
+            }
+        }
+        .sheet(isPresented: $showScanner, onDismiss: scannerDismissed) {
+            QRScannerSheet(onScan: handleScan)
+        }
+        .alert("Can't claim that machine", isPresented: $showScanError) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(scanErrorMessage)
+        }
         .sheet(isPresented: $showClaimSheet) {
             ClaimSheetView(
                 needsName: currentDisplayName == nil,
@@ -209,6 +326,45 @@ struct MachineOverviewView: View {
                 }
                 #endif
             }
+    }
+
+    /// A QR code was read: work out which machine it is, then close the scanner.
+    /// The follow-up (Start Cycle sheet or error alert) runs in `scannerDismissed`,
+    /// after the scanner sheet is fully gone.
+    private func handleScan(_ text: String) {
+        scannedMachine = nil
+        scanErrorMessage = ""
+        if let target = MachineQRCode.parse(text) {
+            if let building, target.buildingName.lowercased() == building.name.lowercased() {
+                let match = building.machines.first {
+                    $0.kind == target.kind && $0.number == target.number
+                }
+                if let match {
+                    if match.status == .free {
+                        scannedMachine = match
+                    } else {
+                        scanErrorMessage = "\(match.kind.displayName) \(match.number) is not free right now."
+                    }
+                } else {
+                    scanErrorMessage = "\(target.kind.displayName) \(target.number) isn't in this building's list."
+                }
+            } else {
+                scanErrorMessage = "That code is for \(target.buildingName). Go back and pick that building first."
+            }
+        } else {
+            scanErrorMessage = "That isn't a UR Laundry machine code."
+        }
+        showScanner = false
+    }
+
+    /// Runs when the scanner sheet has closed (after a scan or Cancel).
+    private func scannerDismissed() {
+        if let machine = scannedMachine {
+            scannedMachine = nil
+            startClaim(machine)
+        } else if !scanErrorMessage.isEmpty {
+            showScanError = true
+        }
     }
 
     /// Opens the Start Cycle sheet to collect a duration (and a name if needed).
@@ -321,7 +477,7 @@ struct MachineRow: View {
 
     var body: some View {
         HStack {
-            Image(systemName: machine.kind == .washer ? "washer" : "dryer")
+            LaundryIconView(icon: machine.kind == .washer ? .washer : .dryer, size: 24)
                 .foregroundStyle(.tint)
             Text("\(machine.kind.displayName) \(machine.number)")
             Spacer()

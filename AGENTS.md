@@ -3,6 +3,10 @@
 This file is the contract for how we (you, the developer, and the AI assistant)
 work together on this project. Read it before doing anything.
 
+> **Starting a session?** Read this file, then **`docs/STATUS.md`** — it says
+> where we are, how the code is structured, and what the next step is. Then follow
+> the per-step loop below.
+
 ## How we work
 
 - **Small steps.** One step = one goal, one verification, one commit. No batching
@@ -36,10 +40,21 @@ disable Swift concurrency checking, or loosen other safety settings just to make
 an error go away. If a target change is genuinely required, stop and discuss it
 first.
 
+## The per-step loop (how every step runs)
+
+1. **Say the plan** — what you'll change and why — before editing code.
+2. **Make the change** (small; one goal).
+3. **Build** with the Xcode `BuildProject` tool; fix errors at the root.
+4. **Update `docs/`** affected by the change in the same step.
+5. **Give the developer a verification checklist** (steps, breakpoints, expected
+   results) to run themselves.
+6. **Suggest a commit message**; the developer commits.
+
 ## Docs map
 
+- `docs/STATUS.md` — **start here**: current progress, architecture/file map, next step.
 - `docs/APP_OVERVIEW.md` — what the app does and what each screen does.
 - `docs/README.md` — what UR Laundry is, how to build/run, simulator needs.
-- `docs/AGENDA.md` — milestones, each with a "done when" test.
+- `docs/AGENDA.md` — milestones with status, each with a "done when" test.
 - `docs/BUGLIST.md` — running bug log.
-- `docs/DECISIONS.md` — running decision log.
+- `docs/DECISIONS.md` — running decision log (every decision + why).

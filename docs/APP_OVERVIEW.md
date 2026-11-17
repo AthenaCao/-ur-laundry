@@ -6,6 +6,10 @@
 > use cases, storyboards, and wireframes (images that are not machine-readable),
 > the screen breakdown below is *inferred* from those use cases and is marked
 > accordingly. Treat inferred items as proposals to confirm, not settled design.
+>
+> The *Planned/Stated/Inferred* tags describe **design provenance**, not build
+> status. For what's actually **implemented**, see [`AGENDA.md`](AGENDA.md) (status
+> column) and [`STATUS.md`](STATUS.md).
 
 ---
 
@@ -71,15 +75,17 @@ floors/buildings.
 > wireframes, not yet confirmed against a visual design. *Stated* = explicitly
 > described in the report text.
 
-### 2.1 Sign In — *Planned (simple username + password)*
+### 2.1 Sign In — *Implemented (Milestone 9)*
 
 - **Purpose:** The app's entry screen; the user signs in before using the app.
 - **What it does:**
   - Shows two fields — **username** and **password** — and a sign-in button
-    (button disabled until both are filled). *(Fields present since Milestone 1;
-    the hardcoded correct-credential check and wrong-credential error arrive in
-    Milestone 9 — until then any non-empty input proceeds.)*
-  - On success, proceeds to **Building Selection**.
+    (button disabled until both are filled).
+  - Only the hardcoded pair (`urstudent` / `meliora`) proceeds; any other
+    combination shows "Wrong username or password." and stays on this screen.
+  - On success, proceeds to **Display Name** (first launch) or **Building
+    Selection** (subsequent launches).
+  - Backgrounding the app resets sign-in, so the screen reappears on return.
 - **Scope decision:** Deliberately simple. The username/password is checked
   against a single **hardcoded** credential pair in code (Option A) — this is just
   a gate, with no sign-up and no per-student accounts. **Not** UR SSO, not Sign in
@@ -88,16 +94,16 @@ floors/buildings.
   step; real per-student identity remains a later, separate question (see Known
   Gaps).
 
-### 2.1b Display Name — *Planned (identity for shared state)*
+### 2.1b Display Name — *Implemented (Milestone 9)*
 
 - **Purpose:** Capture a human-readable name so others can see who's using a
   machine (sign-in is a hardcoded gate and provides no identity).
 - **What it does:**
-  - On **first launch** (or the first time a user claims a machine), prompts for a
-    **display name**.
-  - Stores the name **locally in SwiftData**; reuses it afterward without
-    re-asking.
-  - That name is attached to the user's machine claims and nudges in Firebase.
+  - On **first launch after sign-in**, shows a "What should we call you?" screen
+    before Building Selection.
+  - Stores the name **locally in SwiftData**; reuses it on all subsequent launches
+    without re-asking.
+  - That name is attached to the user's machine claims and nudges.
 - **Open:** no uniqueness guarantee between students; editing the name later is TBD.
 
 ### 2.2 Building Selection — *Stated (Use Case 1, storyboard)*
@@ -126,20 +132,25 @@ floors/buildings.
 - **Flow:** If nothing is free, the user waits and checks again later. If a
   machine is free, they go load it and scan its QR.
 
-### 2.4 QR Scan / Claim Machine — *Stated (Use Case 1 + 2)*
+### 2.4 QR Scan / Claim Machine — *Implemented (Milestone 5 + 10)*
 
 - **Purpose:** Claim a physical machine by scanning the QR code attached to it.
 - **What it does:**
-  - Opens the camera to scan the machine's QR code.
-  - On a valid scan, marks that machine **"IN USE"** so everyone sees it's taken.
-  - Leads into choosing a setting and starting the timer.
+  - Tap **Scan** in the Machine Overview toolbar → opens the camera.
+  - Code format: `urlaundry:<building>:<washer|dryer>:<number>` (e.g.
+    `urlaundry:Burton:washer:1`). See `docs/SCANNING.md` for test codes.
+  - On a valid scan of a **free** machine in the current building, marks it
+    **"IN USE"** and opens the Start Cycle sheet. Wrong building, non-free machine,
+    or unrecognized code → an error alert.
+  - Leads into choosing a duration and starting the timer.
 - **Why QR:** Interviewees preferred scanning a code over the existing app's ID
   swipe — it's faster and needs no extra hardware interaction.
-- **Simulate scan:** Because the iOS simulator has no camera, the screen also
-  offers a **"simulate scan"** path that claims a machine without the camera, so
-  the flow can be built/tested/demoed on the simulator. This path exists in
-  **DEBUG builds only** (compiled out of Release). Real camera scanning works on a
-  physical device.
+- **Camera setup:** Real scanning requires `NSCameraUsageDescription` added in Xcode
+  (manual step — see `docs/SCANNING.md`). The scanner handles all permission states
+  gracefully with `ContentUnavailableView`.
+- **Simulate scan:** Because the iOS simulator has no camera, in **DEBUG builds**
+  you can swipe a free machine and tap **Claim** to simulate a scan without the
+  camera. Compiled out of Release.
 
 ### 2.5 Setting & Timer — *Stated (Use Case 2)*
 
