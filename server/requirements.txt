@@ -1,0 +1,5 @@
+# UR Laundry server dependencies.
+# uvicorn[standard] pulls in the `websockets` library used by the /ws endpoint
+# (added in step 8.3).
+fastapi>=0.110
+uvicorn[standard]>=0.29

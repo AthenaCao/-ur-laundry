@@ -15,16 +15,19 @@ next step.
 
 ## Current state
 
-A working **single-device** prototype through Milestone 9. Implemented: sign-in
-gate (hardcoded credentials `urstudent` / `meliora`, wrong pair shows error),
+A working prototype through **Milestone 8 (complete)**: machine state is now shared
+through a **custom Python + FastAPI server** (`server/`) over HTTP + a WebSocket, with
+auto-reconnect, an offline banner, and an editable server address. Implemented:
+sign-in gate (hardcoded credentials `urstudent` / `meliora`, wrong pair shows error),
 first-launch display name capture, building selection (32 real UR buildings), machine
-overview with live status, real camera QR scanning (`QRScannerSheet` on physical
-device) + DEBUG simulate-scan, cycle timer with live countdown + local notifications
-(5-min + done), finished→picked-up lifecycle, nudge after a 5-minute grace period,
-graceful handling of denied notifications, custom icon system with SF Symbol
-fallbacks, and sign-out on app background. Data is local sample data; cross-device
-sharing (Firebase) is deferred. See [`docs/AGENDA.md`](AGENDA.md) for milestone
-status and [`docs/STATUS.md`](STATUS.md) for details.
+overview with live **server-synced** status, real camera QR scanning (`QRScannerSheet`
+on physical device) + DEBUG simulate-scan, cycle timer with live countdown + local
+notifications (5-min + done), finished→picked-up lifecycle, nudge after a 5-minute
+grace period (delivered as a WebSocket event → local notification on the owner's
+device), graceful handling of denied notifications, custom icon system with SF Symbol
+fallbacks, and sign-out on app background. **Next: Milestone 9** (real server accounts
+replacing the hardcoded gate). See [`docs/AGENDA.md`](AGENDA.md) for milestone status
+and [`docs/STATUS.md`](STATUS.md) for details.
 
 ## Project layout
 
@@ -47,7 +50,8 @@ UR Laundry/                     <- repo root (git)
         ├── UR_LaundryApp.swift         <- @main; SwiftData modelContainer(Profile)
         ├── ContentView.swift           <- all views (shell, sign-in, overview, sheets, banner)
         ├── LaundryModels.swift         <- Machine/Building/enums + SampleData
-        ├── LaundryStore.swift          <- @Observable store: claim/pickup/nudge + tick loop
+        ├── LaundryStore.swift          <- @Observable store: server sync + claim/pickup/nudge + tick loop
+        ├── LaundryService.swift        <- server networking client: REST + /ws WebSocket + ServerSettings (M8)
         ├── LaundryNotifications.swift  <- local notifications + permission status
         ├── Profile.swift               <- SwiftData @Model: display name
         ├── QRScanner.swift             <- MachineQRCode + QRScannerSheet + QRCameraView
@@ -86,27 +90,26 @@ From the Xcode MCP tooling you can instead use `BuildProject` to compile.
 
 ## Persistence
 
-Decided (see [`docs/DECISIONS.md`](DECISIONS.md)):
+Decided (see [`docs/DECISIONS.md`](DECISIONS.md), 2026-12-01 — this **supersedes** the
+earlier Firebase plan):
 
-- **Firebase Firestore** — shared, multi-user data: machine status and nudges, so
-  every student sees the same live state.
-- **SwiftData** — local/personal data: the display name and personal timers.
+- **Custom Python + FastAPI server** (`server/`) — shared, multi-user data: machine
+  status and nudges, over HTTP + a WebSocket, so every student sees the same live
+  state. In-memory for now (resets on restart). See
+  [`docs/SERVER_SETUP.md`](SERVER_SETUP.md) and [`docs/SERVER_API.md`](SERVER_API.md).
+- **SwiftData** — local/personal data: the display name (`Profile`).
+- **UserDefaults** — the configured server address (`ServerSettings`).
 
-SwiftData + CloudKit was considered and ruled out because its sync is private-only
-on iOS 26 (one person's devices, not across students).
-
-**Firebase is not yet added — Milestone 8 is deferred.** When it starts it requires
-(developer does these in Xcode/console — not done silently): a Firebase project, a
-`GoogleService-Info.plist`, the FirebaseFirestore Swift Package, and — for nudge
-delivery via **FCM push** — an Apple Push key + the **Push Notifications
-capability** and APNs config in Firebase.
+Firebase and SwiftData+CloudKit were both ruled out (CloudKit sync is private-only on
+iOS 26; the team chose to own the backend rather than add a third-party SDK). Real
+APNs/FCM push (nudges while the app is **closed**) stays deferred — WebSocket events
+cover nudges while the app is open.
 
 ## Unknowns (to confirm)
 
 - Whether display names need to be unique between students, and whether a name can
   be edited after it's first set.
 - Per-building machine counts/layout and real machine status data. (The real list
-  of 32 UR buildings is now in the app; machine data is still fake sample data.)
-- The Firebase project/config (project id, `GoogleService-Info.plist`) — not set up
-  (Milestone 8 deferred).
+  of 32 UR buildings is now in the app and server; machine data is still seeded —
+  4 washers + 4 dryers per building, all free on server start.)
 - Exact wireframe layouts — live in the CS 211 report images, not yet transcribed.

@@ -32,16 +32,26 @@ struct ContentView: View {
                     BuildingSelectionView()
                 }
                 .safeAreaInset(edge: .top) {
-                    if notificationsDenied {
-                        NotificationsDisabledBanner()
+                    VStack(spacing: 0) {
+                        if store.connectionState != .connected {
+                            ConnectionStatusBanner(state: store.connectionState)
+                        }
+                        if notificationsDenied {
+                            NotificationsDisabledBanner()
+                        }
                     }
                 }
             }
         }
         .environment(store)
         .task {
+            store.currentUserDisplayName = currentDisplayName
+            store.connect()
             await LaundryNotifications.start()
             await refreshNotificationStatus()
+        }
+        .onChange(of: currentDisplayName) { _, newValue in
+            store.currentUserDisplayName = newValue
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -116,6 +126,25 @@ struct DisplayNameView: View {
                 .disabled(trimmedName.isEmpty)
         }
         .padding()
+    }
+}
+
+/// Shows the live server connection status (step 8.6). Hidden while connected.
+struct ConnectionStatusBanner: View {
+    let state: ConnectionState
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: state == .offline ? "wifi.slash" : "arrow.triangle.2.circlepath")
+            Text(state == .offline
+                 ? "Offline — showing last known status"
+                 : "Connecting to the laundry server…")
+                .font(.subheadline)
+            Spacer()
+        }
+        .foregroundStyle(.white)
+        .padding(10)
+        .background(state == .offline ? Color.red : Color.gray)
     }
 }
 
@@ -212,6 +241,7 @@ struct SignInView: View {
 /// Building list, populated from the store. One building at a time.
 struct BuildingSelectionView: View {
     @Environment(LaundryStore.self) private var store
+    @State private var showServerSettings = false
 
     var body: some View {
         List(store.buildings) { building in
@@ -220,6 +250,65 @@ struct BuildingSelectionView: View {
             }
         }
         .navigationTitle("Select Building")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    showServerSettings = true
+                } label: {
+                    Label("Server", systemImage: "gearshape")
+                }
+            }
+        }
+        .sheet(isPresented: $showServerSettings) {
+            ServerSettingsView()
+        }
+    }
+}
+
+/// Lets the user point the app at a different server address (step 8.6) — e.g. a
+/// Mac's LAN address from a physical device — and shows the connection status.
+struct ServerSettingsView: View {
+    @Environment(LaundryStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var urlString = ServerSettings.baseURLString
+
+    private var trimmedURL: String {
+        urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Server address") {
+                    TextField("http://host:8000", text: $urlString)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                }
+                Section("Status") {
+                    LabeledContent("Connection", value: store.connectionState.label)
+                }
+                Section {
+                    Button("Reset to localhost") {
+                        urlString = ServerSettings.defaultBaseURLString
+                    }
+                }
+            }
+            .navigationTitle("Laundry Server")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        store.updateServerURL(trimmedURL)
+                        dismiss()
+                    }
+                    .disabled(trimmedURL.isEmpty)
+                }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+        }
     }
 }
 
@@ -282,6 +371,14 @@ struct MachineOverviewView: View {
         } message: {
             Text(scanErrorMessage)
         }
+        .alert("Couldn't complete that", isPresented: Binding(
+            get: { store.lastErrorMessage != nil },
+            set: { if !$0 { store.lastErrorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(store.lastErrorMessage ?? "")
+        }
         .sheet(isPresented: $showClaimSheet) {
             ClaimSheetView(
                 needsName: currentDisplayName == nil,
@@ -295,11 +392,14 @@ struct MachineOverviewView: View {
     @ViewBuilder
     private func machineRow(_ machine: Machine) -> some View {
         MachineRow(machine: machine)
-            .swipeActions(edge: .trailing) {
+            // allowsFullSwipe: false — a full/overshot swipe only reveals the
+            // buttons; an action fires only when its button is tapped (avoids an
+            // accidental trigger when a swipe runs off the screen edge).
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 // Owner confirms pickup of a finished machine (all builds).
                 if machine.status == .finished {
                     Button {
-                        store.markPickedUp(machineID: machine.id, buildingID: buildingID)
+                        Task { await store.markPickedUp(machineID: machine.id, buildingID: buildingID) }
                     } label: {
                         Label("Picked up", systemImage: "checkmark")
                     }
@@ -308,7 +408,7 @@ struct MachineOverviewView: View {
                 // Nudge: only after a finished machine's grace period has elapsed.
                 if store.isNudgeable(machine) {
                     Button {
-                        store.nudge(machineID: machine.id, buildingID: buildingID)
+                        Task { await store.nudge(machineID: machine.id, buildingID: buildingID) }
                     } label: {
                         Label("Nudge", systemImage: "bell.badge")
                     }
@@ -387,7 +487,7 @@ struct MachineOverviewView: View {
                 modelContext.insert(Profile(displayName: name))
             }
         }
-        store.claim(machineID: id, buildingID: buildingID, by: name, minutes: minutesInput)
+        Task { await store.claim(machineID: id, buildingID: buildingID, by: name, minutes: minutesInput) }
         pendingClaimMachineID = nil
         showClaimSheet = false
     }

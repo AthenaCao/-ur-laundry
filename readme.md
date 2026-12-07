@@ -1,0 +1,1 @@
+cd "/Users/yzh354/Desktop/-ur-laundry-main/server" && .venv/bin/python3 -m uvicorn app:app --reload --host 0.0.0.0 --port 8000
